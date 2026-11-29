@@ -10,3 +10,13 @@ export function splitSharedTripCost(totalCostClp: number, participantCount: numb
     costPerParticipantClp: Math.ceil(total / participants),
   }
 }
+
+export function sharedTripParticipantLabel(participantCount: number) {
+  const participants = Number.isFinite(participantCount)
+    ? Math.max(1, Math.floor(participantCount))
+    : 1
+
+  return participants === 1
+    ? '1 persona (solo conductor)'
+    : `${participants} personas (incluye conductor)`
+}
