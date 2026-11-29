@@ -125,9 +125,20 @@ export default function RouteMap({ geometry, outboundGeometry, returnGeometry, b
       else removeRoutePart('planned-route-return', 'planned-route-return-line')
       upsertLine('planned-route', 'planned-route-line', routeOut, '#34765E', 5, 1)
       const bounds = geometry.coordinates.reduce((result, point) => result.extend(point), new mapboxgl.LngLatBounds(geometry.coordinates[0], geometry.coordinates[0]))
-      instance.fitBounds(bounds, { padding: 48, maxZoom: 15, duration: 500 })
+      const fitCompleteRoute = (duration: number) => {
+        const container = instance.getContainer()
+        const padding = Math.min(72, Math.max(32, Math.round(Math.min(container.clientWidth, container.clientHeight) * 0.06)))
+        instance.fitBounds(bounds, { padding, maxZoom: 15, duration })
+      }
+      fitCompleteRoute(500)
+      const resizeObserver = new ResizeObserver(() => {
+        instance.resize()
+        fitCompleteRoute(0)
+      })
+      resizeObserver.observe(instance.getContainer())
+      return () => resizeObserver.disconnect()
     }
-    draw()
+    return draw()
   }, [baseCoordinates, destinationCoordinates, geometry, outboundGeometry, returnGeometry, mapLoaded, onPickBase])
 
   const locateMe = () => {
