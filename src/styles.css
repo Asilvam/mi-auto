@@ -497,7 +497,10 @@ body{background:#f7faf5;color:#29463d}
 .settings-changes{min-width:0}
 .settings-changes b{color:#526e59;font-size:12px}
 .settings-changes p{margin:5px 0 0;color:#7e8d7f;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
-.base-settings-card{max-width:760px}
+.base-settings-card{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:24px}
+.settings-card.base-settings-card>header{grid-column:1/-1;margin-bottom:0}
+.base-settings-fields,.base-settings-context{min-width:0}
+.base-settings-context .saved-base-preview{margin-top:0}
 .base-settings-card .place-field>label small{font-size:11px;margin-bottom:8px}
 .base-settings-card .place-field input{width:100%;min-width:0;height:44px;border:1px solid #dce6db;border-radius:8px;background:#fff;color:#364e40;font-family:inherit;font-size:14px;padding:0 34px 0 12px}
 .base-settings-card .place-field input:focus{outline:0;border-color:#7ab291;box-shadow:0 0 0 3px #edf7ef}
@@ -523,6 +526,7 @@ body{background:#f7faf5;color:#29463d}
 @media(min-width:701px){.settings-shortcut{display:none}}
 @media(max-width:1000px){.settings-page-grid{gap:14px}.settings-card{padding:20px}.settings-fields{gap:14px 10px}}
 @media(max-width:760px){.settings-page-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.base-settings-card{grid-template-columns:minmax(0,1fr);gap:20px}}
 @media(max-width:700px){
   .settings-nav,.nav-item.settings-nav{display:none!important}
   .settings-shortcut{display:grid}
@@ -673,7 +677,6 @@ body{background:#f7faf5;color:#29463d}
   .delivery-pricing-editor .rate-row-hours{grid-template-columns:minmax(0,1fr)}
 }
 
-.base-settings-page>form{max-width:760px}
 .settings-savebar button:disabled,.commission-actions button:disabled{opacity:.5;cursor:not-allowed}
 /* Reset the old compact rail rules after all narrow-screen overrides. */
 @media(max-width:700px){
@@ -682,7 +685,9 @@ body{background:#f7faf5;color:#29463d}
   .nav-item,.nav-item:not(.active),.nav-item.active{width:auto;min-width:0;flex:1;padding:5px 4px;font-size:9px}
 }
 
-/* Shared shell: horizontal desktop navigation, visible account, natural-flow footer. */
+/* Shared shell: consistent content bounds and a footer below short or long pages. */
+html{scrollbar-gutter:stable}
+.app-shell{display:flex;flex-direction:column;min-height:100dvh}
 .workspace-header{position:sticky;top:0;z-index:4;border-bottom:1px solid #e1e9df;background:#fffefbf5;backdrop-filter:blur(12px)}
 .workspace-header-inner,.workspace-navigation>div,.workspace-footer>div{width:100%;max-width:1360px;margin:0 auto;padding-inline:32px}
 .workspace-header-inner{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:70px}
@@ -711,14 +716,10 @@ body{background:#f7faf5;color:#29463d}
 .workspace-navigation button{display:flex;align-items:center;justify-content:center;gap:7px;flex:none;min-height:46px;padding:0 14px;border:0;border-bottom:2px solid transparent;background:transparent;color:#7a8c7f;font-size:12px;white-space:nowrap}
 .workspace-navigation button:hover{background:#f5faf2;color:#376b4e}
 .workspace-navigation button[aria-current="page"]{background:#edf7ef;border-bottom-color:#4f9870;color:#356c4f;font-weight:700}
-.workspace-main{min-width:0;margin:0}
+.workspace-main{flex:1;min-width:0;margin:0}
 .workspace-main>.content{width:100%;max-width:1360px;padding:28px 32px 32px;margin:0 auto}
 .workspace-main .welcome-row{margin-bottom:22px}
-.workspace-main .welcome-row h1{font-size:28px;line-height:1.25;letter-spacing:-.9px}
-.workspace-main .settings-page .welcome-row .eyebrow{display:none}
-.workspace-main .settings-page .welcome-row h1{margin-top:0}
-.workspace-main .base-settings-page>form,.workspace-main .base-settings-page>.welcome-row{max-width:960px}
-.workspace-main .base-settings-card{max-width:none}
+.workspace-main .welcome-row h1{margin:9px 0 5px;font-size:28px;line-height:1.25;letter-spacing:-.9px}
 .route-estimation-note{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:20px;padding-top:16px;border-top:1px solid #e6ede2;color:#8b998e;font-size:10px;line-height:1.5}
 .route-estimation-note button{padding:0;border:0;background:none;color:#568269;font-size:10px;text-decoration:underline}
 .workspace-footer{display:block;margin:0;padding:0;border-top:1px solid #e1e9df;background:#fffefb;color:#87998a;font-size:11px}
