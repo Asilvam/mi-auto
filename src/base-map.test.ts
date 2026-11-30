@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BASE_AREA_ZOOM, basePickerMarkerCoordinates, canvasPointFromClick, mapStartView, QUINTERO_CENTER } from './base-map'
+import { BASE_AREA_ZOOM, baseMarkerCoordinates, canvasPointFromClick, mapStartView, QUINTERO_CENTER } from './base-map'
 
 describe('mapStartView', () => {
   it('centers at the saved vehicle base with a close neighborhood zoom', () => {
@@ -12,15 +12,15 @@ describe('mapStartView', () => {
   })
 })
 
-describe('basePickerMarkerCoordinates', () => {
-  it('shows the selected base point only while the base picker is open', () => {
+describe('baseMarkerCoordinates', () => {
+  it('shows the saved base on delivery maps and in the base picker', () => {
     const coordinates = [-71.5, -32.8] as [number, number]
-    expect(basePickerMarkerCoordinates(true, coordinates)).toEqual(coordinates)
-    expect(basePickerMarkerCoordinates(false, coordinates)).toBeNull()
+    expect(baseMarkerCoordinates(true, coordinates)).toEqual(coordinates)
+    expect(baseMarkerCoordinates(false, coordinates)).toBeNull()
   })
 
   it('waits for a point when the picker has no saved coordinates', () => {
-    expect(basePickerMarkerCoordinates(true, null)).toBeNull()
+    expect(baseMarkerCoordinates(true, null)).toBeNull()
   })
 })
 

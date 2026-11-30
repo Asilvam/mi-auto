@@ -20,3 +20,9 @@ export function sharedTripParticipantLabel(participantCount: number) {
     ? '1 persona (solo conductor)'
     : `${participants} personas (incluye conductor)`
 }
+
+export function sharedTripRowSummary(participantCount: number, costPerParticipantClp: number) {
+  const count = Number.isFinite(participantCount) ? Math.max(1, Math.floor(participantCount)) : 1
+  const amount = Math.max(0, Math.round(costPerParticipantClp)).toLocaleString('es-CL')
+  return `${count} pers. · $${amount} c/u`
+}

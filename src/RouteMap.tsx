@@ -1,15 +1,17 @@
+import { notify } from './notifications'
 import { useEffect, useRef, useState } from 'react'
 import { LocateFixed } from 'lucide-react'
-import type { GeoJSONSource, Map as MapboxMap, Marker as MapboxMarker } from 'mapbox-gl'
+import type { GeoJSONSource, Map as MapboxMap, MapMouseEvent, Marker as MapboxMarker } from 'mapbox-gl'
 import type { Feature, LineString } from 'geojson'
-import { BASE_AREA_ZOOM, basePickerMarkerCoordinates, canvasPointFromClick, mapStartView, QUINTERO_CENTER, type MapCoordinates } from './base-map'
+import { BASE_AREA_ZOOM, baseMarkerCoordinates, mapStartView, QUINTERO_CENTER, type MapCoordinates } from './base-map'
 import { hasRouteGeometry } from './route-display'
 import 'mapbox-gl/dist/mapbox-gl.css'
 
 type RouteGeometry = { type: 'LineString'; coordinates: [number, number][] }
+const DESTINATION_PICKER_ZOOM = 18
 const token = import.meta.env.VITE_MAPBOX_PUBLIC_TOKEN as string | undefined
 
-export default function RouteMap({ geometry, outboundGeometry, returnGeometry, baseCoordinates, destinationCoordinates, onPickBase, onPickDestination }: { geometry?: RouteGeometry; outboundGeometry?: RouteGeometry; returnGeometry?: RouteGeometry | null; baseCoordinates: MapCoordinates | null; destinationCoordinates?: MapCoordinates | null; onPickBase?: (coordinates: MapCoordinates) => void; onPickDestination?: (coordinates: MapCoordinates) => void }) {
+export default function RouteMap({ geometry, outboundGeometry, returnGeometry, baseCoordinates, destinationCoordinates, destinationPickerMode = false, showBaseMarker = false, returnOnly = false, onPickBase, onPickDestination }: { geometry?: RouteGeometry; outboundGeometry?: RouteGeometry; returnGeometry?: RouteGeometry | null; baseCoordinates: MapCoordinates | null; destinationCoordinates?: MapCoordinates | null; destinationPickerMode?: boolean; showBaseMarker?: boolean; returnOnly?: boolean; onPickBase?: (coordinates: MapCoordinates) => void; onPickDestination?: (coordinates: MapCoordinates) => void }) {
   const host = useRef<HTMLDivElement>(null)
   const map = useRef<MapboxMap | null>(null)
   const mapbox = useRef<typeof import('mapbox-gl').default | null>(null)
@@ -28,7 +30,9 @@ export default function RouteMap({ geometry, outboundGeometry, returnGeometry, b
       if (cancelled || !host.current) return
       mapbox.current = mapboxgl
       mapboxgl.accessToken = token
-      const startView = mapStartView(baseCoordinates)
+      const startView = destinationPickerMode && destinationCoordinates
+        ? { center: destinationCoordinates, zoom: DESTINATION_PICKER_ZOOM }
+        : mapStartView(baseCoordinates)
       const instance = new mapboxgl.Map({ container: host.current, style: 'mapbox://styles/mapbox/streets-v12', ...startView, attributionControl: true })
       map.current = instance
       instance.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'top-right')
@@ -41,7 +45,7 @@ export default function RouteMap({ geometry, outboundGeometry, returnGeometry, b
     const instance = map.current
     const mapboxgl = mapbox.current
     if (!mapLoaded || !instance || !mapboxgl) return
-    const markerCoordinates = basePickerMarkerCoordinates(Boolean(onPickBase), baseCoordinates)
+    const markerCoordinates = baseMarkerCoordinates(Boolean(onPickBase) || showBaseMarker, baseCoordinates)
     if (!markerCoordinates) {
       basePickerMarker.current?.remove()
       basePickerMarker.current = null
@@ -51,10 +55,10 @@ export default function RouteMap({ geometry, outboundGeometry, returnGeometry, b
       const element = document.createElement('div')
       element.className = 'map-base-pick-marker'
       element.setAttribute('role', 'img')
-      element.setAttribute('aria-label', 'Punto base seleccionado')
+      element.setAttribute('aria-label', onPickBase ? 'Punto base seleccionado' : 'Base del vehículo')
       basePickerMarker.current = new mapboxgl.Marker({ element, anchor: 'bottom' }).setLngLat(markerCoordinates).addTo(instance)
     } else basePickerMarker.current.setLngLat(markerCoordinates)
-  }, [baseCoordinates, mapLoaded, onPickBase])
+  }, [baseCoordinates, mapLoaded, onPickBase, showBaseMarker])
 
   useEffect(() => {
     const instance = map.current
@@ -78,22 +82,21 @@ export default function RouteMap({ geometry, outboundGeometry, returnGeometry, b
     const instance = map.current
     if (!mapLoaded || !instance || (!onPickBase && !onPickDestination)) return
     const canvas = instance.getCanvas()
-    const choosePoint = (event: MouseEvent) => {
-      const point = canvasPointFromClick(event.clientX, event.clientY, canvas.getBoundingClientRect())
-      const coordinates = instance.unproject(point)
-      const selectedCoordinates: MapCoordinates = [coordinates.lng, coordinates.lat]
+    const choosePoint = (event: MapMouseEvent) => {
+      const selectedCoordinates: MapCoordinates = [event.lngLat.lng, event.lngLat.lat]
       if (onPickBase) {
         onPickBase(selectedCoordinates)
         setPointSelectionMessage('Punto marcado. Puedes elegir otra esquina o confirmar este punto.')
       } else if (onPickDestination) {
         onPickDestination(selectedCoordinates)
-        instance.flyTo({ center: selectedCoordinates, zoom: Math.max(instance.getZoom(), 14), duration: 450 })
+        setPointSelectionMessage('Punto provisional marcado. Confirma abajo para recalcular la ruta.')
+        instance.flyTo({ center: selectedCoordinates, zoom: Math.max(instance.getZoom(), DESTINATION_PICKER_ZOOM), duration: 450 })
       }
     }
     canvas.style.cursor = onPickBase || onPickDestination ? 'crosshair' : ''
-    canvas.addEventListener('click', choosePoint, true)
+    instance.on('click', choosePoint)
     return () => {
-      canvas?.removeEventListener('click', choosePoint, true)
+      instance.off('click', choosePoint)
       if (canvas?.isConnected) canvas.style.cursor = ''
     }
   }, [mapLoaded, onPickBase, onPickDestination])
@@ -111,7 +114,7 @@ export default function RouteMap({ geometry, outboundGeometry, returnGeometry, b
     if (!hasRouteGeometry(geometry) || !hasRouteGeometry(routeOut)) {
       removeRoutePart('planned-route-return', 'planned-route-return-line')
       removeRoutePart('planned-route', 'planned-route-line')
-      if (!onPickBase) instance.flyTo({ center: destinationCoordinates ?? baseCoordinates ?? QUINTERO_CENTER, zoom: destinationCoordinates ? Math.max(instance.getZoom(), 14) : baseCoordinates ? BASE_AREA_ZOOM : 12, duration: 450 })
+      if (!onPickBase) instance.flyTo({ center: destinationCoordinates ?? baseCoordinates ?? QUINTERO_CENTER, zoom: destinationPickerMode && destinationCoordinates ? DESTINATION_PICKER_ZOOM : destinationCoordinates ? Math.max(instance.getZoom(), 14) : baseCoordinates ? BASE_AREA_ZOOM : 12, duration: 450 })
       return
     }
     const draw = () => {
@@ -120,10 +123,11 @@ export default function RouteMap({ geometry, outboundGeometry, returnGeometry, b
         if (instance.getSource(sourceId)) (instance.getSource(sourceId) as GeoJSONSource).setData(feature)
         else instance.addSource(sourceId, { type: 'geojson', data: feature })
         if (!instance.getLayer(layerId)) instance.addLayer({ id: layerId, type: 'line', source: sourceId, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': width, 'line-opacity': opacity } })
+        else instance.setPaintProperty(layerId, 'line-color', color)
       }
       if (routeBack) upsertLine('planned-route-return', 'planned-route-return-line', routeBack, '#B7E4CF', 6, 0.95)
       else removeRoutePart('planned-route-return', 'planned-route-return-line')
-      upsertLine('planned-route', 'planned-route-line', routeOut, '#34765E', 5, 1)
+      upsertLine('planned-route', 'planned-route-line', routeOut, returnOnly ? '#B7E4CF' : '#34765E', 5, 1)
       const bounds = geometry.coordinates.reduce((result, point) => result.extend(point), new mapboxgl.LngLatBounds(geometry.coordinates[0], geometry.coordinates[0]))
       const fitCompleteRoute = (duration: number) => {
         const container = instance.getContainer()
@@ -139,10 +143,10 @@ export default function RouteMap({ geometry, outboundGeometry, returnGeometry, b
       return () => resizeObserver.disconnect()
     }
     return draw()
-  }, [baseCoordinates, destinationCoordinates, geometry, outboundGeometry, returnGeometry, mapLoaded, onPickBase])
+  }, [baseCoordinates, destinationCoordinates, destinationPickerMode, geometry, outboundGeometry, returnGeometry, returnOnly, mapLoaded, onPickBase])
 
   const locateMe = () => {
-    if (!navigator.geolocation) { setLocationMessage('Este navegador no ofrece ubicación GPS.'); return }
+    if (!navigator.geolocation) { notify('Este navegador no ofrece ubicación GPS.', 'warning'); return }
     setLocating(true)
     setLocationMessage('')
     navigator.geolocation.getCurrentPosition(({ coords }) => {
@@ -161,13 +165,13 @@ export default function RouteMap({ geometry, outboundGeometry, returnGeometry, b
       setLocationMessage('GPS centrado · ubicación temporal')
       setLocating(false)
     }, (error) => {
-      setLocationMessage(error.code === error.PERMISSION_DENIED ? 'Permite ubicación en el navegador para usar el GPS.' : 'No se pudo obtener tu ubicación GPS.')
+      notify(error.code === error.PERMISSION_DENIED ? 'Permite ubicación en el navegador para usar el GPS.' : 'No se pudo obtener tu ubicación GPS.', 'error')
       setLocating(false)
     }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 })
   }
 
   if (!token) return <div className="map-token-missing"><MapMarker/> <b>Mapa listo para conectar</b><span>Configura VITE_MAPBOX_PUBLIC_TOKEN para mostrar Mapbox.</span></div>
-  return <div className={`map-container ${onPickBase ? 'map-base-picker' : ''}`}><div className="mapbox-canvas" ref={host} aria-label="Mapa de rutas de Mi Auto" />{onPickBase && <div className="map-pick-instruction" role="status">{pointSelectionMessage || 'Pulsa en el mapa para marcar el punto exacto de tu casa.'}</div>}{onPickDestination && <div className="map-destination-instruction" role="status">Haz clic en el mapa para fijar el destino exacto</div>}<button className="map-location-button" type="button" disabled={!mapLoaded || locating} onClick={locateMe} aria-label="Centrar el mapa en mi ubicación GPS"><LocateFixed size={15}/><span>{locating ? 'Buscando GPS…' : 'Mi ubicación'}</span></button>{locationMessage && <div className="map-location-message" role="status">{locationMessage}</div>}</div>
+  return <div className={`map-container ${onPickBase ? 'map-base-picker' : ''}`}><div className="mapbox-canvas" ref={host} aria-label="Mapa de rutas de Mi Auto" />{onPickBase && <div className="map-pick-instruction" role="status">{pointSelectionMessage || 'Pulsa en el mapa para marcar el punto exacto de tu casa.'}</div>}{onPickDestination && <div className="map-destination-instruction" role="status">{pointSelectionMessage || 'Haz clic en el mapa para fijar el destino exacto'}</div>}<button className="map-location-button" type="button" disabled={!mapLoaded || locating} onClick={locateMe} aria-label="Centrar el mapa en mi ubicación GPS"><LocateFixed size={15}/><span>{locating ? 'Buscando GPS…' : 'Mi ubicación'}</span></button>{locationMessage && <div className="map-location-message" role="status">{locationMessage}</div>}</div>
 }
 
 function MapMarker() { return <span className="map-marker">⌖</span> }

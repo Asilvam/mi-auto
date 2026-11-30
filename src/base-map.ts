@@ -10,8 +10,8 @@ export function mapStartView(baseCoordinates?: MapCoordinates | null) {
     : { center: QUINTERO_CENTER, zoom: 12 }
 }
 
-export function basePickerMarkerCoordinates(isPickingBase: boolean, baseCoordinates: MapCoordinates | null) {
-  return isPickingBase ? baseCoordinates : null
+export function baseMarkerCoordinates(showMarker: boolean, baseCoordinates: MapCoordinates | null) {
+  return showMarker ? baseCoordinates : null
 }
 
 export function canvasPointFromClick(clientX: number, clientY: number, canvasRect: { left: number; top: number }): [number, number] {
