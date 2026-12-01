@@ -15,6 +15,7 @@ export async function reverseGeocodeMapbox(
   coordinates: MapCoordinates,
   token: string | undefined,
   client: Pick<AxiosInstance, 'get'> = axios,
+  permanent = false,
 ): Promise<string | null> {
   if (!token) throw new Error('Falta configurar el token público de Mapbox.')
 
@@ -23,7 +24,7 @@ export async function reverseGeocodeMapbox(
     latitude: String(coordinates[1]),
     country: 'cl',
     types: 'address,street,neighborhood,locality,place',
-    permanent: 'true',
+    permanent: String(permanent),
     access_token: token,
   })
   let data: ReverseGeocodeResponse

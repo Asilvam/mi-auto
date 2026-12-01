@@ -296,7 +296,23 @@ function App() {
   const confirmDraftDestination = async () => {
     if (resolvingDraftDestination) { notify('Espera a que terminemos de identificar el punto'); return }
     if (!isValidDestinationSelection(draftDestination)) { notify('Marca un punto válido en el mapa antes de confirmar'); return }
-    const place = draftDestination!
+    let place = draftDestination!
+    if (place.id.startsWith('map-destination-')) {
+      const lookupId = draftDestinationLookupId.current
+      setResolvingDraftDestination(true)
+      try {
+        const address = await reverseGeocodeMapbox(place.coordinates, import.meta.env.VITE_MAPBOX_PUBLIC_TOKEN as string | undefined, undefined, true)
+        const resolvedAddress = address ?? `Punto seleccionado (${place.coordinates[1].toFixed(5)}, ${place.coordinates[0].toFixed(5)}), Región de Valparaíso, Chile`
+        place = { ...place, id: `confirmed-${place.id}`, name: resolvedAddress.split(',')[0], fullAddress: resolvedAddress }
+      } catch {
+        notify('No se pudo validar la dirección para guardarla. Intenta nuevamente.', 'error')
+        return
+      } finally {
+        if (lookupId === draftDestinationLookupId.current) setResolvingDraftDestination(false)
+      }
+      if (lookupId !== draftDestinationLookupId.current) return
+      setDraftDestination(place)
+    }
     const result = await planRoute({ targetPlace: place, targetCoordinates: place.coordinates, targetMode: 'Viaje compartido' })
     if (result) {
       setDestinationPlace(place)
@@ -545,7 +561,27 @@ function App() {
         onAddressChange={value => { baseAddressLookupId.current++; setResolvingBaseAddress(false); setBasePointSelectionConfirmed(false); setDraftBaseAddress(value); setDraftBaseCoordinates(null); setDraftBasePlace(null) }}
         onSelect={place => { baseAddressLookupId.current++; setResolvingBaseAddress(false); setDraftBasePlace(place); setDraftBaseCoordinates(place?.coordinates ?? null); setBasePointSelectionConfirmed(false); if (place) setDraftBaseAddress(place.fullAddress) }}
         onOpenMap={() => setShowBasePicker(true)} onCancel={closeBaseSettings}
-        onSave={() => { void saveSettings({ baseAddress: draftBaseAddress, baseCoordinates: draftBaseCoordinates }, 'Punto base guardado').then(saved => { if (saved) closeBaseSettings() }) }}/>}
+        onSave={() => { void (async () => {
+          let address = draftBaseAddress
+          const coordinates = draftBaseCoordinates
+          if (coordinates && draftBasePlace?.id.startsWith('map-picked-')) {
+            const lookupId = baseAddressLookupId.current
+            setResolvingBaseAddress(true)
+            try {
+              address = await reverseGeocodeMapbox(coordinates, import.meta.env.VITE_MAPBOX_PUBLIC_TOKEN as string | undefined, undefined, true)
+                ?? `Punto en Quintero (${coordinates[1].toFixed(5)}, ${coordinates[0].toFixed(5)}), Chile`
+            } catch {
+              notify('No se pudo validar la dirección para guardarla. Intenta nuevamente.', 'error')
+              return
+            } finally {
+              if (lookupId === baseAddressLookupId.current) setResolvingBaseAddress(false)
+            }
+            if (lookupId !== baseAddressLookupId.current) return
+            setDraftBaseAddress(address)
+            setDraftBasePlace({ ...draftBasePlace, id: `confirmed-${draftBasePlace.id}`, name: address.split(',')[0], fullAddress: address })
+          }
+          if (await saveSettings({ baseAddress: address, baseCoordinates: coordinates }, 'Punto base guardado')) closeBaseSettings()
+        })() }}/>}
     </main>
     <AppFooter onHelp={() => notify('Planifica un viaje compartido o un delivery. Configura el rendimiento en Mi vehículo y tu salida y regreso en Configuración → Punto base.')}/>
 

@@ -12,7 +12,13 @@ describe('reverseGeocodeMapbox', () => {
     expect(requestUrl.searchParams.get('longitude')).toBe('-71.53')
     expect(requestUrl.searchParams.get('latitude')).toBe('-32.8')
     expect(requestUrl.searchParams.get('country')).toBe('cl')
-    expect(requestUrl.searchParams.get('permanent')).toBe('true')
+    expect(requestUrl.searchParams.get('permanent')).toBe('false')
+  })
+
+  it('requests permanent geocoding only when explicitly requested', async () => {
+    const client = { get: vi.fn().mockResolvedValue({ data: { features: [] } }) }
+    await reverseGeocodeMapbox([-71.53, -32.8], 'public-token', client, true)
+    expect(new URL(client.get.mock.calls[0][0] as string).searchParams.get('permanent')).toBe('true')
   })
 
   it('falls back to the formatted place when a full address is unavailable', async () => {
